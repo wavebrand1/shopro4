@@ -75,6 +75,12 @@ if [ ! -f vendor/symfony/html-sanitizer/HtmlSanitizer.php ]; then
     exit 1
 fi
 
+# Composer/Flex may have registered a new bundle. Rebuild the container without
+# warming it so migration discovery sees that bundle before checking the schema.
+# Full cache warmup remains after migrations, when the new schema is available.
+echo "[Shopro] Refreshing bundle configuration before migration discovery"
+APP_ENV="$DEPLOY_ENV" APP_DEBUG="$DEPLOY_DEBUG" "$PHP_BIN" -d memory_limit=512M bin/console cache:clear --no-warmup
+
 if APP_ENV="$DEPLOY_ENV" APP_DEBUG="$DEPLOY_DEBUG" "$PHP_BIN" bin/console doctrine:migrations:up-to-date --no-interaction >/dev/null 2>&1; then
     echo "[Shopro] Database is up to date; pre-migration backup is not required"
 else

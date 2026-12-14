@@ -22,10 +22,19 @@ install_cron() {
         echo "[Shopro queue] crontab nie jest dostępny; dodaj zadanie w panelu Plesk." >&2
         return 1
     fi
-    local temporary
+    local temporary existing line
     temporary="$(mktemp)"
-    trap 'rm -f "$temporary"' RETURN
-    crontab -l 2>/dev/null | grep -vF "$MARKER" > "$temporary" || true
+    existing="$(mktemp)"
+    trap 'rm -f "$temporary" "$existing"' RETURN
+    crontab -l > "$existing" 2>/dev/null || true
+    while IFS= read -r line || [ -n "$line" ]; do
+        # A Plesk subscription may host several Shopro sites under one user.
+        # Replace only this application's entry, preserving their workers.
+        if [[ "$line" == *"$ROOT/bin/run-queue-worker --cron"* && "$line" == *"$MARKER"* ]]; then
+            continue
+        fi
+        printf '%s\n' "$line"
+    done < "$existing" > "$temporary"
     printf '%s\n' "* * * * * $WORKER $MARKER" >> "$temporary"
     crontab "$temporary"
     echo "[Shopro queue] Zadanie crona działa co minutę."
