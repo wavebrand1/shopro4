@@ -34,7 +34,14 @@ final class MenuController extends AbstractController
         }
 
         $trees = [];
-        foreach ([MenuItem::PLACE_HEADER => $this->translator->translate('menu.header'), MenuItem::PLACE_FOOTER => $this->translator->translate('menu.footer')] as $place => $label) {
+        $placeKeys = [
+            MenuItem::PLACE_HEADER => 'menu.header',
+            MenuItem::PLACE_HEADER_MIDDLE => 'menu.header_middle',
+            MenuItem::PLACE_HEADER_BOTTOM => 'menu.header_bottom',
+            MenuItem::PLACE_FOOTER => 'menu.footer',
+        ];
+        foreach ($placeKeys as $place => $key) {
+            $label = $this->translator->translate($key);
             $flatItems = [];
             $visited = [];
             $appendBranch = function (int $parentId, int $depth) use (&$appendBranch, &$flatItems, &$visited, $children, $place): void {
@@ -56,7 +63,7 @@ final class MenuController extends AbstractController
             $trees[] = ['place' => $place, 'label' => $label, 'items' => $flatItems];
         }
 
-        return $this->render('admin/menu/index.html.twig', ['items' => $allItems, 'trees' => $trees]);
+        return $this->render('admin/menu/index.html.twig', ['items' => $allItems, 'trees' => $trees, 'place_keys' => $placeKeys]);
     }
 
     #[Route('/reorder', name: 'admin_menu_reorder', methods: ['POST'])]

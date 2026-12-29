@@ -35,7 +35,7 @@ final class MenuItemType extends AbstractType
             ->add('moduleReference', ChoiceType::class, ['label' => $t('menu.module_content'), 'placeholder' => $t('menu.select_module_content'), 'choices' => $this->moduleContent->formChoices(), 'required' => false, 'row_attr' => ['data-menu-field' => 'module']])
             ->add('link', TextType::class, ['label' => $t('menu.external_link'), 'help' => $t('menu.link_help'), 'required' => false, 'row_attr' => ['data-menu-field' => 'web']])
             ->add('target', ChoiceType::class, ['label' => $t('menu.link_target'), 'choices' => [$t('menu.same_tab') => '_self', $t('menu.new_tab') => '_blank']])
-            ->add('place', ChoiceType::class, ['label' => $t('menu.place'), 'choices' => [$t('menu.header') => MenuItem::PLACE_HEADER, $t('menu.footer') => MenuItem::PLACE_FOOTER]])
+            ->add('place', ChoiceType::class, ['label' => $t('menu.place'), 'choices' => [$t('menu.header') => MenuItem::PLACE_HEADER, $t('menu.header_middle') => MenuItem::PLACE_HEADER_MIDDLE, $t('menu.header_bottom') => MenuItem::PLACE_HEADER_BOTTOM, $t('menu.footer') => MenuItem::PLACE_FOOTER]])
             ->add('homePage', CheckboxType::class, ['label' => $t('menu.home_link'), 'required' => false])
             ->add('active', CheckboxType::class, ['label' => $t('common.active'), 'required' => false]);
     }

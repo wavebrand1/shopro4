@@ -105,7 +105,7 @@ final class MenuItemRepository extends ServiceEntityRepository
 
     public function move(MenuItem $item, ?MenuItem $parent, int $place): void
     {
-        if (!in_array($place, [MenuItem::PLACE_HEADER, MenuItem::PLACE_FOOTER], true)) {
+        if (!in_array($place, [MenuItem::PLACE_HEADER, MenuItem::PLACE_HEADER_MIDDLE, MenuItem::PLACE_HEADER_BOTTOM, MenuItem::PLACE_FOOTER], true)) {
             throw new \InvalidArgumentException('menu.error.invalid_place');
         }
         if ($parent && $parent->getPlace() !== $place) {

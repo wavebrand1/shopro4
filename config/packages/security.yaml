@@ -56,6 +56,7 @@ security:
             lazy: true
             provider: frontend_session_users
             context: shopro_user
+            access_denied_handler: App\Identity\Presentation\Http\SiteAccountAccessDeniedHandler
             form_login:
                 login_path: site_login
                 check_path: site_login

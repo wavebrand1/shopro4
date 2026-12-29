@@ -86,6 +86,7 @@ final class MenuExtension extends AbstractExtension
                 'url' => $url,
                 'target' => $item->getTarget(),
                 'columns' => $item->getSubmenuColumns(),
+                'moduleReference' => $item->getModuleReference(),
                 'children' => $this->branch($items, $id, [...$visited, $id]),
             ];
         }

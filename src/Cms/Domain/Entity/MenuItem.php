@@ -16,6 +16,8 @@ class MenuItem
 {
     public const PLACE_FOOTER = 0;
     public const PLACE_HEADER = 1;
+    public const PLACE_HEADER_MIDDLE = 2;
+    public const PLACE_HEADER_BOTTOM = 3;
     public const TYPE_PAGE = 'page';
     public const TYPE_WEB = 'web';
     public const TYPE_PLACEHOLDER = 'placeholder';
@@ -70,7 +72,7 @@ class MenuItem
     private bool $homePage = false;
 
     #[ORM\Column(options: ['default' => self::PLACE_HEADER])]
-    #[Assert\Choice(choices: [self::PLACE_FOOTER, self::PLACE_HEADER])]
+    #[Assert\Choice(choices: [self::PLACE_FOOTER, self::PLACE_HEADER, self::PLACE_HEADER_MIDDLE, self::PLACE_HEADER_BOTTOM])]
     private int $place = self::PLACE_HEADER;
 
     #[ORM\Column(options: ['default' => true])]
@@ -107,6 +109,9 @@ class MenuItem
     #[Assert\Callback]
     public function validateLinkConfiguration(ExecutionContextInterface $context): void
     {
+        if ($this->parent !== null && $this->parent->getPlace() !== $this->place) {
+            $context->buildViolation('menu.error.parent_different_menu')->atPath('parent')->addViolation();
+        }
         if ($this->contentType === self::TYPE_PAGE && $this->page === null && !$this->homePage) {
             $context->buildViolation('validation.menu.page_required')->atPath('page')->addViolation();
         }

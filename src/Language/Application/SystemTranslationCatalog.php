@@ -126,5 +126,8 @@ final class SystemTranslationCatalog
   'builder.group.theme'=>['pl'=>'Komponenty skórki','en'=>'Theme components'],
   'menu.submenu_columns'=>['pl'=>'Liczba kolumn podmenu','en'=>'Submenu columns'],
   'menu.submenu_columns_help'=>['pl'=>'Ustaw 1–4 kolumny dla elementów podrzędnych tej pozycji menu.','en'=>'Set 1–4 columns for this menu item’s children.'],
+  'menu.header_middle'=>['pl'=>'Menu środkowe','en'=>'Middle header menu'],
+  'menu.header_bottom'=>['pl'=>'Menu dolne nagłówka','en'=>'Bottom header menu'],
+  'menu.footer'=>['pl'=>'Stopka','en'=>'Footer menu'],
  ];}
 }

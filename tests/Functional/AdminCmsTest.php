@@ -301,10 +301,14 @@ final class AdminCmsTest extends WebTestCase
         $this->client->request('GET', '/admin/menu/new');
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('select[name="menu_item[parent]"] option');
+        self::assertSelectorExists('select[name="menu_item[place]"] option[value="2"]');
+        self::assertSelectorExists('select[name="menu_item[place]"] option[value="3"]');
         self::assertSelectorNotExists('input[name="menu_item[position]"]');
 
         $menuPage = $this->client->request('GET', '/admin/menu');
         self::assertSelectorExists('[data-menu-sort-group] [data-menu-row]');
+        self::assertSelectorExists('[data-menu-sort-group][data-menu-place="2"]');
+        self::assertSelectorExists('[data-menu-sort-group][data-menu-place="3"]');
         self::assertSelectorExists('[data-menu-sort][data-move-url="/admin/menu/move"]');
         self::assertSelectorExists('[data-menu-nest-target]');
         $sortContainer = $menuPage->filter('[data-menu-sort]');
