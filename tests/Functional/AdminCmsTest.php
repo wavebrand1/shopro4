@@ -84,6 +84,8 @@ final class AdminCmsTest extends WebTestCase
         $home->setPublished(true);
         $home->setHomePage(true);
         $admin = new AdminUser('maintenance-admin@example.test');
+        $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
+        $admin->setPassword($hasher->hashPassword($admin, 'maintenance-preview-password'));
         $siteUser = new SiteUser('maintenance-client@example.test', 'maintenance-client');
         $this->entityManager->persist($home);
         $this->entityManager->persist($admin);
@@ -100,7 +102,14 @@ final class AdminCmsTest extends WebTestCase
         $this->client->request('GET', '/');
         self::assertResponseStatusCodeSame(503);
 
-        $this->client->loginUser($admin, 'shopro_user');
+        $this->client->request('GET', '/admin/login');
+        $this->client->submitForm('Zaloguj się', [
+            '_username' => 'maintenance-admin@example.test',
+            '_password' => 'maintenance-preview-password',
+        ]);
+        self::assertResponseRedirects('/admin');
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
         $this->client->request('GET', '/');
         self::assertResponseIsSuccessful();
         self::assertSelectorNotExists('body.maintenance-page');
