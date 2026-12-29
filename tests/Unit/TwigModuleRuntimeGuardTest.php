@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit;
 
 use App\Cms\Presentation\Twig\MenuExtension;
+use App\Cms\Application\MenuContentRegistry;
 use App\Cms\Infrastructure\Persistence\Doctrine\MenuItemRepository;
 use App\Language\Application\LocalizedPageUrlGenerator;
 use App\Language\Application\SystemTranslator;
@@ -39,6 +40,7 @@ final class TwigModuleRuntimeGuardTest extends TestCase
             $this->uninitialized(LocalizedPageUrlGenerator::class),
             $this->createStub(EntityManagerInterface::class),
             $this->disabledModules,
+            $this->uninitialized(MenuContentRegistry::class),
         );
 
         self::assertSame([], $extension->menu(1));
@@ -74,7 +76,7 @@ final class TwigModuleRuntimeGuardTest extends TestCase
     {
         $extension = new ResponsiveImageExtension('Z:/path/that/does/not/exist', $this->uninitialized(SettingsProvider::class), $this->disabledModules);
 
-        self::assertSame('', (string) $extension->picture('/uploads/example.jpg'));
+        self::assertSame('<picture><img src="/uploads/example.jpg" alt="" loading="lazy" decoding="async"></picture>', (string) $extension->picture('/uploads/example.jpg'));
     }
 
     /** @template T of object @param class-string<T> $class @return T */

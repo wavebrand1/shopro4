@@ -16,6 +16,7 @@ final class ControllerModuleOwnershipTest extends TestCase
         'App\\Installer\\Presentation\\Http\\InstallerController',
         'App\\Module\\Presentation\\Http\\Admin\\ModuleController',
         'App\\Shared\\Presentation\\Http\\HealthController',
+        'App\\Theme\\Presentation\\Http\\Admin\\ThemeSettingsController',
     ];
 
     #[DataProvider('controllerClasses')]

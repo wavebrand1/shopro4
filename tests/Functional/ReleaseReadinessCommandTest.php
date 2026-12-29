@@ -23,6 +23,7 @@ final class ReleaseReadinessCommandTest extends KernelTestCase
         self::bootKernel();
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schema = new SchemaTool($entityManager);
         $schema->dropSchema($metadata);
         $schema->createSchema($metadata);
@@ -86,6 +87,7 @@ final class ReleaseReadinessCommandTest extends KernelTestCase
         self::bootKernel();
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schema = new SchemaTool($entityManager);
         $schema->dropSchema($metadata);
         $schema->createSchema($metadata);

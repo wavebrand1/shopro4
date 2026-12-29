@@ -8,6 +8,8 @@ require_once dirname(__DIR__, 3).'/migrations/Version20260728090000.php';
 
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\Table;
 use DoctrineMigrations\Version20260728090000;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -58,17 +60,13 @@ final class NewsletterAudienceMigrationTest extends TestCase
 
     private function schema(bool $includeNewColumns): Schema
     {
-        $schema = new Schema();
-        $siteUsers = $schema->createTable('site_user');
-        $siteUsers->addColumn('id', 'integer');
-        $campaigns = $schema->createTable('newsletter_campaign');
-        $campaigns->addColumn('id', 'integer');
-
+        $siteUsers = Table::editor()->setUnquotedName('site_user')->addColumn(new Column('id', 'integer'));
+        $campaigns = Table::editor()->setUnquotedName('newsletter_campaign')->addColumn(new Column('id', 'integer'));
         if ($includeNewColumns) {
-            $siteUsers->addColumn('newsletter', 'boolean');
-            $campaigns->addColumn('selected_site_user_ids', 'json');
+            $siteUsers->addColumn(new Column('newsletter', 'boolean'));
+            $campaigns->addColumn(new Column('selected_site_user_ids', 'json'));
         }
 
-        return $schema;
+        return new Schema([$siteUsers->create(), $campaigns->create()]);
     }
 }

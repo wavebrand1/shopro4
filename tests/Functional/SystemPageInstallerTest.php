@@ -19,6 +19,7 @@ final class SystemPageInstallerTest extends KernelTestCase
     {
         self::bootKernel();
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schema = new SchemaTool($entityManager);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
         $schema->dropSchema($metadata);

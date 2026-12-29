@@ -15,7 +15,17 @@ final class PublicSlugRegistry
     public function isAvailable(string $slug, string $ownerType, ?int $ownerId = null, string $locale = ''): bool
     {
         if ($locale === '' && PageSlug::isReserved($slug)) return false;
-        if ($locale === '' && (int) $this->connection->fetchOne('SELECT COUNT(*) FROM cms_url_redirect WHERE active = 1 AND source_path = :path', ['path' => '/'.$slug]) > 0) return false;
+        if ($locale === '') {
+            $redirectTarget = $this->connection->fetchOne('SELECT target_path FROM cms_url_redirect WHERE active = 1 AND source_path = :path', ['path' => '/'.$slug]);
+            if ($redirectTarget !== false) {
+                // A page may reclaim one of its former slugs. The redirect to
+                // its current slug will be disabled in the same transaction.
+                $currentOwner = $ownerType === 'cms_page' && $ownerId !== null && is_string($redirectTarget) && str_starts_with($redirectTarget, '/')
+                    ? $this->connection->fetchOne('SELECT owner_id FROM public_slug WHERE locale = :locale AND slug = :slug AND owner_type = :type', ['locale' => '', 'slug' => substr($redirectTarget, 1), 'type' => 'cms_page'])
+                    : false;
+                if ($currentOwner === false || (int) $currentOwner !== $ownerId) return false;
+            }
+        }
         $owner = $this->connection->fetchAssociative(
             'SELECT owner_type, owner_id FROM public_slug WHERE locale = :locale AND slug = :slug',
             ['locale' => $locale, 'slug' => $slug],

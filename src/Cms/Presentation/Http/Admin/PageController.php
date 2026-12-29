@@ -383,8 +383,8 @@ final class PageController extends AbstractController
                 $page->setBuilderData($this->builderSanitizer->sanitize($page->getBuilderData()));
                 $this->entityManager->getConnection()->beginTransaction();
                 $pages->save($page);
-                $this->publicSlugs->claim($page->getSlug(), 'cms_page', (int) $page->getId());
                 if ($previousSlug !== null && $previousSlug !== $page->getSlug()) $this->redirectManager->registerSlugChange($previousSlug, $page->getSlug(), $page->isHomePage());
+                $this->publicSlugs->claim($page->getSlug(), 'cms_page', (int) $page->getId());
                 $user = $this->getUser();
                 $this->revisionManager->snapshot($page, $user instanceof AdminUser ? $user : null);
                 $this->entityManager->getConnection()->commit();

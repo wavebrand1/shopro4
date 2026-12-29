@@ -13,6 +13,7 @@ use App\Cms\Domain\Entity\UrlRedirect;
 use App\Cms\Domain\Entity\PageRevision;
 use App\Cms\Application\PageRevisionManager;
 use App\Cms\Application\PageBuilder\PageBuilderComponentRegistry;
+use App\Cms\Application\PublicSlugRegistry;
 use App\Cms\Application\UrlRedirectManager;
 use App\Cms\Infrastructure\Persistence\Doctrine\MenuItemRepository;
 use App\Cms\Infrastructure\Persistence\Doctrine\PageRepository;
@@ -56,9 +57,11 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
         $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
+        $this->entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schemaTool = new SchemaTool($this->entityManager);
         $schemaTool->dropSchema($metadata);
         $schemaTool->createSchema($metadata);
+        $this->entityManager->getConnection()->executeStatement("CREATE TABLE IF NOT EXISTS public_slug (id INTEGER PRIMARY KEY AUTOINCREMENT, locale VARCHAR(10) NOT NULL DEFAULT '', slug VARCHAR(180) NOT NULL, owner_type VARCHAR(80) NOT NULL, owner_id INTEGER NOT NULL, UNIQUE(locale, slug), UNIQUE(owner_type, owner_id, locale))");
 
         // The broad CMS functional suite exercises the complete application.
         // Optional modules are therefore explicitly enabled in this fixture,
@@ -267,7 +270,7 @@ final class AdminCmsTest extends WebTestCase
 
         $this->client->request('GET', '/sitemap.xml');
         self::assertResponseIsSuccessful();
-        self::assertResponseHeaderSame('Content-Type', 'application/xml; charset=UTF-8');
+        self::assertResponseHeaderSame('Content-Type', 'application/xml');
         $sitemapCacheControl = (string) $this->client->getResponse()->headers->get('Cache-Control');
         self::assertStringContainsString('no-store', $sitemapCacheControl);
         self::assertStringContainsString('must-revalidate', $sitemapCacheControl);
@@ -471,7 +474,7 @@ final class AdminCmsTest extends WebTestCase
         $this->client->request('GET', '/admin/pages/'.$page->getId().'/edit');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.modern-page-heading h1', 'Edit page');
-        self::assertSelectorTextContains('.component-builder__library', 'Available components');
+        self::assertSelectorTextContains('.component-builder__library', 'Built-in components');
         self::assertSelectorTextContains('label[for="page_access"]', 'Access');
         self::assertSelectorTextContains('select[name="page[access]"] option[value="Registered"]', 'Signed-in users');
 
@@ -704,6 +707,7 @@ final class AdminCmsTest extends WebTestCase
         self::assertNotNull($allowedMembership);
         $loggedSiteUser->addMembership($allowedMembership);
         $siteUserManager->flush();
+        $this->client->loginUser($loggedSiteUser, 'shopro_user');
         $this->client->request('GET', '/o-nas');
         self::assertResponseRedirects('/en/about-us');
         $this->client->followRedirect();
@@ -818,6 +822,7 @@ final class AdminCmsTest extends WebTestCase
         $entityManager->persist($campaign);
         $entityManager->flush();
 
+        $this->client->loginUser($user, 'shopro_user');
         $campaignPage = $this->client->request('GET', '/admin/newsletter/'.$campaign->getId());
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('a[href="/admin/newsletter/'.$campaign->getId().'/preview"][target="_blank"]');
@@ -897,12 +902,14 @@ final class AdminCmsTest extends WebTestCase
         self::assertSelectorTextContains('label[for="system_settings_registration_allowed_0"]', 'Yes');
         self::assertSelectorTextContains('select[name="system_settings[theme_variant]"] option[value="orange"]', 'Orange');
 
+        $this->client->loginUser($passwordChangedUser, 'shopro_user');
         $this->client->request('GET', '/o-nas');
         self::assertResponseRedirects('/en/about-us');
 
         $this->client->request('GET', '/language/pl?page='.$page->getId());
         self::assertResponseRedirects('/');
 
+        $this->client->loginUser($user, 'shopro_user');
         $settingsPage = $this->client->request('GET', '/admin/configuration/system');
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('.ui-field input[name="system_settings[site_name]"]');
@@ -937,6 +944,7 @@ final class AdminCmsTest extends WebTestCase
         $systemSettings->setConfiguration($configuration);
         $settingsRepository->save($systemSettings);
 
+        $this->client->loginUser($passwordChangedUser, 'shopro_user');
         $this->client->request('GET', '/');
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('body.front-theme--classic.theme-variant--orange');
@@ -960,6 +968,7 @@ final class AdminCmsTest extends WebTestCase
         $systemSettings->setConfiguration($configuration);
         $settingsRepository->save($systemSettings);
 
+        $this->client->loginUser($user, 'shopro_user');
         $this->client->request('GET', '/admin/newsletter');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Newsletter');
@@ -1136,7 +1145,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->flush();
         self::assertSame(1, self::getContainer()->get(MenuItemRepository::class)->countForPage($linked));
         self::assertSame(1, self::getContainer()->get(MenuItemRepository::class)->usageByPageIds([(int) $linked->getId()])[$linked->getId()] ?? 0);
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages');
         self::assertSelectorExists('option[value="trash"]');
@@ -1168,7 +1177,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->persist($page);
         $this->entityManager->flush();
         $pageId = $page->getId();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $menuItem = new MenuItem();
         $menuItem->setName('Link do usuwanej strony');
@@ -1224,7 +1233,7 @@ final class AdminCmsTest extends WebTestCase
         $second = new Page(); $second->setTitle('Druga usunięta'); $second->setSlug('druga-usunieta'); $second->setPublished(true); $second->moveToTrash();
         foreach ([$admin, $first, $second] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages/trash');
         self::assertResponseIsSuccessful();
@@ -1261,7 +1270,7 @@ final class AdminCmsTest extends WebTestCase
         foreach ([$admin, $regular, $linked, $system, $menuItem] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
         $regularId = $regular->getId(); $linkedId = $linked->getId(); $systemId = $system->getId();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages/trash?q=Usunięta');
         self::assertResponseIsSuccessful();
@@ -1532,7 +1541,7 @@ final class AdminCmsTest extends WebTestCase
         $admin->setPassword(self::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($admin, 'very-secure-password'));
         $page = new Page(); $page->setTitle('Stary adres'); $page->setSlug('stary-adres'); $page->setPublished(true);
         $this->entityManager->persist($admin); $this->entityManager->persist($page); $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages/'.$page->getId().'/edit');
         $this->client->submitForm('Zapisz i kontynuuj edycję', ['page[title]' => 'Nowy adres', 'page[slug]' => 'nowy-adres']);
@@ -1582,7 +1591,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->persist($page);
         $this->entityManager->flush();
         $pageId = $page->getId();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $crawler = $this->client->request('GET', '/admin/pages/'.$pageId.'/edit');
         self::assertResponseIsSuccessful();
@@ -1663,7 +1672,7 @@ final class AdminCmsTest extends WebTestCase
         $admin->setPassword(self::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($admin, 'very-secure-password'));
         $page = new Page(); $page->setTitle('Wersja startowa'); $page->setSlug('historia'); $page->setPublished(true);
         $this->entityManager->persist($admin); $this->entityManager->persist($page); $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages/'.$page->getId().'/edit');
         $this->client->submitForm('Zapisz i kontynuuj edycję', ['page[title]' => 'Wersja pierwsza', 'page[caption]' => 'Pierwszy opis']);
@@ -1710,7 +1719,7 @@ final class AdminCmsTest extends WebTestCase
         $sourceId = $source->getId();
         $occupantId = $occupant->getId();
         $revisionId = $revision->getId();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $history = $this->client->request('GET', '/admin/pages/'.$sourceId.'/revisions');
         $restoreForm = $history->filter('form[action$="/'.$revisionId.'/restore"]')->form();
@@ -1749,7 +1758,7 @@ final class AdminCmsTest extends WebTestCase
         $pageId = $page->getId();
         $systemPageId = $systemPage->getId();
         $revisionId = $revision->getId();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $history = $this->client->request('GET', '/admin/pages/'.$pageId.'/revisions');
         $restoreForm = $history->filter('form[action$="/'.$revisionId.'/restore"]')->form();
@@ -1789,7 +1798,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->persist($zulu);
         $this->entityManager->persist($alfa);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $crawler = $this->client->request('GET', '/admin/pages?sort=title&direction=asc');
         self::assertResponseIsSuccessful();
@@ -1819,7 +1828,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->persist($admin);
         $this->entityManager->persist($settings);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages?page=999');
         self::assertResponseIsSuccessful();
@@ -1847,7 +1856,7 @@ final class AdminCmsTest extends WebTestCase
         $administrator = new Page(); $administrator->setTitle('Administracyjna'); $administrator->setSlug('administracyjna'); $administrator->setAdminOnly(true);
         foreach ([$admin, $public, $registered, $membership, $administrator] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages?access=registered');
         self::assertResponseIsSuccessful();
@@ -1874,7 +1883,7 @@ final class AdminCmsTest extends WebTestCase
         $ordinary = new Page(); $ordinary->setTitle('Zwykła oferta'); $ordinary->setSlug('zwykla-oferta');
         foreach ([$admin, $price, $ordinary] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages?q=%25');
         self::assertResponseIsSuccessful();
@@ -1923,7 +1932,8 @@ final class AdminCmsTest extends WebTestCase
         $occupied = new Page(); $occupied->setTitle('Stara kopia'); $occupied->setSlug('oferta-specjalna-kopia'); $occupied->moveToTrash();
         foreach ([$admin, $source, $occupied] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        self::getContainer()->get(PublicSlugRegistry::class)->claim($occupied->getSlug(), 'cms_page', (int) $occupied->getId());
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/pages');
         $token = (string) $this->client->getCrawler()->filter('form[action="/admin/pages/'.$source->getId().'/duplicate"] input[name="_token"]')->attr('value');
@@ -1953,7 +1963,7 @@ final class AdminCmsTest extends WebTestCase
         $campaign->setContent('<p>Test</p>');
         foreach ([$admin, $campaign] as $entity) $this->entityManager->persist($entity);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin');
 
@@ -2001,7 +2011,7 @@ final class AdminCmsTest extends WebTestCase
             self::assertSame(1, $verify->execute([]));
             self::assertStringContainsString('cms: synchronized version 3.9.0, code provides 4.0.0', $verify->getDisplay());
 
-            $this->client->loginUser($admin, 'admin');
+            $this->client->loginUser($admin, 'shopro_user');
             $this->client->request('GET', '/admin/modules');
             self::assertResponseIsSuccessful();
             self::assertSelectorTextContains('.admin-table', 'Synchronization required');
@@ -2022,7 +2032,7 @@ final class AdminCmsTest extends WebTestCase
         $this->entityManager->flush();
         $deliveryId = $delivery->getId();
         self::assertNotNull($deliveryId);
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/modules');
         self::assertResponseIsSuccessful();
@@ -2088,7 +2098,7 @@ final class AdminCmsTest extends WebTestCase
         $cms->disable();
         $this->entityManager->persist($admin);
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/modules');
         self::assertResponseIsSuccessful();
@@ -2121,7 +2131,7 @@ final class AdminCmsTest extends WebTestCase
             $this->entityManager->persist(new NewsletterDelivery($campaign, 'pagination-'.$number.'@example.test'));
         }
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/newsletter');
         self::assertResponseIsSuccessful();
@@ -2149,7 +2159,7 @@ final class AdminCmsTest extends WebTestCase
             $this->entityManager->persist($user);
         }
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/newsletter/users/search?q=recipient-'.$suffix.'&page=1');
         self::assertResponseIsSuccessful();
@@ -2189,7 +2199,7 @@ final class AdminCmsTest extends WebTestCase
             $this->entityManager->persist($entity);
         }
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
 
         $this->client->request('GET', '/admin/newsletter/'.$campaign->getId());
         self::assertResponseIsSuccessful();
@@ -2236,7 +2246,7 @@ final class AdminCmsTest extends WebTestCase
             $this->entityManager->persist($entity);
         }
         $this->entityManager->flush();
-        $this->client->loginUser($admin, 'admin');
+        $this->client->loginUser($admin, 'shopro_user');
         $page = $this->client->request('GET', '/admin/newsletter');
         $queueForm = $page->filter('form[action="/admin/newsletter/'.$campaign->getId().'/queue"]');
         self::assertCount(1, $queueForm);

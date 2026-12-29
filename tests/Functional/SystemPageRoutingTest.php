@@ -22,6 +22,7 @@ final class SystemPageRoutingTest extends WebTestCase
         $client = self::createClient();
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $entityManager->getConfiguration()->setUseSchemaEditorApi(true);
         $schema = new SchemaTool($entityManager);
         $schema->dropSchema($metadata);
         $schema->createSchema($metadata);
