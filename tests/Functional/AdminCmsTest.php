@@ -76,6 +76,41 @@ final class AdminCmsTest extends WebTestCase
         self::getContainer()->get(InstalledModuleRepository::class)->synchronizeAll($definitions);
     }
 
+    public function testAdministratorCanPreviewPublicHomeDuringMaintenance(): void
+    {
+        $home = new Page();
+        $home->setTitle('Publiczna strona główna');
+        $home->setSlug('publiczna-strona-glowna');
+        $home->setPublished(true);
+        $home->setHomePage(true);
+        $admin = new AdminUser('maintenance-admin@example.test');
+        $siteUser = new SiteUser('maintenance-client@example.test', 'maintenance-client');
+        $this->entityManager->persist($home);
+        $this->entityManager->persist($admin);
+        $this->entityManager->persist($siteUser);
+        $this->entityManager->flush();
+
+        $settingsRepository = self::getContainer()->get(SystemSettingsRepository::class);
+        $settings = $settingsRepository->get();
+        $configuration = $settings->getConfiguration();
+        $configuration['maintenance'] = true;
+        $settings->setConfiguration($configuration);
+        $settingsRepository->save($settings);
+
+        $this->client->request('GET', '/');
+        self::assertResponseStatusCodeSame(503);
+
+        $this->client->loginUser($admin, 'shopro_user');
+        $this->client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('body.maintenance-page');
+        self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+
+        $this->client->loginUser($siteUser, 'shopro_user');
+        $this->client->request('GET', '/');
+        self::assertResponseStatusCodeSame(503);
+    }
+
     public function testAdministratorCanLogInAndPublishPage(): void
     {
         $user = new AdminUser('admin@example.test');
@@ -961,6 +996,16 @@ final class AdminCmsTest extends WebTestCase
         $this->client->request('GET', '/');
         self::assertResponseStatusCodeSame(503);
         self::assertSelectorTextContains('main', 'Testowa przerwa techniczna');
+
+        $this->client->loginUser($user, 'shopro_user');
+        $this->client->request('GET', '/login');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('body.maintenance-page');
+        self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+
+        $this->client->loginUser($passwordChangedUser, 'shopro_user');
+        $this->client->request('GET', '/');
+        self::assertResponseStatusCodeSame(503);
         $settingsRepository = self::getContainer()->get(SystemSettingsRepository::class);
         $systemSettings = $settingsRepository->get();
         $configuration = $systemSettings->getConfiguration();
